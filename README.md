@@ -274,7 +274,7 @@ Lock any of the eight palettes with `traits: { palette: 'mint' }`. More palette 
 
 ## Demo
 
-Play with it at **[waiivyy.github.io/hashface](https://waiivyy.github.io/hashface/demo/)**: type anything, swap traits, download SVG or PNG. It is a single static page with no build step, deployed by GitHub Actions on every push to `main`.
+Play with it at **[waiivyy.github.io/hashface](https://waiivyy.github.io/hashface/demo/)**: type anything, swap traits, download SVG or PNG. It is a single static page with no build step, deployed by GitHub Actions on every push to `main`, once the tests pass.
 
 Every face has its own link, so you can send yours to a friend: the address bar keeps up as you play, and **Copy link** grabs it, like [`#seed=alice&mouth=grin`](https://waiivyy.github.io/hashface/demo/#seed=alice&mouth=grin). The face lives after the `#`, which browsers never send to a server, so an email address used as a seed stays on your device.
 
