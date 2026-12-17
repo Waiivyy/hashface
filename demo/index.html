@@ -92,6 +92,7 @@
     .btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
     .btn.mint { background: var(--mint); }
     .btn.pink { background: var(--pink); }
+    .btn.blue { background: var(--blue); }
     .btn.plain { background: var(--card); }
 
     /* Playground */
@@ -184,6 +185,7 @@
             <button class="btn mint" id="shuffle" type="button">Shuffle</button>
             <button class="btn" id="download-svg" type="button">Download SVG</button>
             <button class="btn pink" id="download-png" type="button">Download PNG</button>
+            <button class="btn blue" id="copy-link" type="button">Copy link</button>
             <button class="btn plain" id="reset" type="button" hidden>Reset face</button>
           </div>
           <p class="hint" id="status" role="status"></p>
@@ -297,6 +299,50 @@ const svg = generateAvatar('alice@example.com');</code></pre>
         sample.setAttribute('aria-current', String(sample.dataset.seed === seed));
       }
       status.textContent = '';
+      updateUrl();
+    }
+
+    // Share links. The face lives in the URL fragment (#seed=alice&mouth=grin&party),
+    // which browsers never send to the server, so seeds such as emails stay on this device.
+    const DEFAULT_SEED = 'hashface';
+    let urlTimer = 0;
+
+    function shareHash() {
+      if (input.value === DEFAULT_SEED && Object.keys(locks).length === 0 && !party) return '';
+      return `#${new URLSearchParams({ seed: input.value, ...locks })}${party ? '&party' : ''}`;
+    }
+
+    // Debounced, because some browsers cap how often a page may rewrite its URL.
+    function updateUrl() {
+      clearTimeout(urlTimer);
+      urlTimer = setTimeout(() => {
+        const hash = shareHash();
+        if (hash === location.hash) return;
+        try {
+          history.replaceState(history.state, '', hash || location.pathname + location.search);
+        } catch {
+          // The address bar falls behind, but Copy link still builds the link fresh.
+        }
+      }, 250);
+    }
+
+    // The face a link describes. Unknown trait values are ignored rather than trusted.
+    function readHash() {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const traits = {};
+      for (const [category, names] of Object.entries(core.traitNames)) {
+        const value = params.get(category);
+        if (value !== null && names.includes(value)) traits[category] = value;
+      }
+      return { seed: params.get('seed') ?? DEFAULT_SEED, traits, party: params.has('party') };
+    }
+
+    async function applyHash() {
+      const shared = readHash();
+      input.value = shared.seed;
+      locks = shared.traits;
+      await setParty(shared.party);
+      render();
     }
 
     function swap(category) {
@@ -351,6 +397,16 @@ const svg = generateAvatar('alice@example.com');</code></pre>
       }
     });
 
+    $('copy-link').addEventListener('click', async () => {
+      const url = `${location.origin}${location.pathname}${location.search}${shareHash()}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        status.textContent = 'Link copied. Whoever opens it gets this exact face.';
+      } catch {
+        status.textContent = `Copy this link: ${url}`;
+      }
+    });
+
     function addSample(seed) {
       const button = document.createElement('button');
       const image = document.createElement('img');
@@ -379,9 +435,9 @@ const svg = generateAvatar('alice@example.com');</code></pre>
     let burst = { start: 0, count: 0 };
     let switching = false;
 
-    async function toggleParty() {
-      if (switching) return;
-      if (party) {
+    async function setParty(on) {
+      if (switching || on === (party !== null)) return;
+      if (!on) {
         party = null;
         partyNote.textContent = 'Costume party over. Everyone changed back.';
       } else {
@@ -410,7 +466,7 @@ const svg = generateAvatar('alice@example.com');</code></pre>
       burst.count += 1;
       if (burst.count === 3) {
         burst = { start: 0, count: 0 };
-        toggleParty();
+        setParty(party === null);
       }
     });
 
@@ -418,7 +474,9 @@ const svg = generateAvatar('alice@example.com');</code></pre>
     drawLogo();
     document.querySelector('link[rel="icon"]').href = toDataUri(core.generateAvatar('hashface', { size: 64 }));
     $('boot').remove();
-    render();
+    // Opening a share link (or pasting one into this tab) shows the face it describes.
+    addEventListener('hashchange', applyHash);
+    await applyHash();
   </script>
 </body>
 </html>
