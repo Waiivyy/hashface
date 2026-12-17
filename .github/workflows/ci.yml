@@ -27,9 +27,26 @@ jobs:
       - run: npm run pack:check
 
   # The demo goes live only from main, and only once every test job has passed.
-  pages:
+  # Building and deploying are separate jobs, so the deploy starts after the
+  # site artifact is fully stored, and re-running a failed deploy reuses it.
+  site:
     needs: test
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/site.ts
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  pages:
+    needs: site
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -43,16 +60,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}demo/
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: node scripts/site.ts
       - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: _site
       - id: deployment
         uses: actions/deploy-pages@v5
