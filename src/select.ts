@@ -26,6 +26,21 @@ const NAMES: { readonly [C in Category]: readonly Traits[C][] } = VARIANTS;
 const encoder = new TextEncoder();
 
 /**
+ * fnv1a32 of each variant name, computed once. Names never change, and hashing
+ * them anew on every pick cost about 90% of the time it takes to draw a face.
+ */
+const nameHashes = new Map<string, number>();
+
+function nameHash(name: string): number {
+  let hash = nameHashes.get(name);
+  if (hash === undefined) {
+    hash = fnv1a32(encoder.encode(name));
+    nameHashes.set(name, hash);
+  }
+  return hash;
+}
+
+/**
  * Rendezvous (highest random weight) pick: every name scores
  * mix32(word ^ fnv1a32(name)), and the first name with the highest score wins.
  */
@@ -33,7 +48,7 @@ export function pickVariant<T extends string>(word: number, names: readonly T[])
   let best: T | undefined;
   let bestScore = -1;
   for (const name of names) {
-    const score = mix32((word ^ fnv1a32(encoder.encode(name))) >>> 0);
+    const score = mix32((word ^ nameHash(name)) >>> 0);
     if (score > bestScore) {
       best = name;
       bestScore = score;
